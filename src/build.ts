@@ -52,13 +52,17 @@ function getChanges(existingDeps: PackageFiles, newDeps: PackageFiles) {
   return changes
 }
 
-function getDependencies(root: string, workspace?: Workspace) {
+function getDependencies(
+  root: string,
+  workspace?: Workspace,
+  buildCmd = "build"
+) {
   const deps: { [key: string]: number } = {}
   const pkgName = workspace?.getPackageForRoot(root)
   if (pkgName)
     workspace?.getDeps(pkgName).forEach((d) => {
       const pkg = workspace.packages.get(d)
-      if (pkg && pkg.root) {
+      if (pkg && pkg.root && pkg.scripts?.[buildCmd]) {
         const p = path.resolve(pkg.root, HASH_FILE)
         deps[d] = fs.existsSync(p) ? fs.lstatSync(p).mtimeMs : 0
       }
@@ -68,11 +72,12 @@ function getDependencies(root: string, workspace?: Workspace) {
 
 async function getPackageFiles(
   root: string,
-  workspace: Workspace | undefined
+  workspace: Workspace | undefined,
+  buildCmd = "build"
 ): Promise<PackageFiles> {
   return {
     files: await cache.getFiles(root),
-    deps: getDependencies(root, workspace),
+    deps: getDependencies(root, workspace, buildCmd),
   }
 }
 
@@ -89,7 +94,8 @@ function loadPackageFiles(depsFile: string): PackageFiles {
 export async function needsBuild(
   root: string,
   workspace: Workspace | undefined,
-  forceRebuild = false
+  forceRebuild = false,
+  buildCmd = "build"
 ) {
   const depsFile = path.resolve(root, HASH_FILE)
   const existingDeps: PackageFiles = forceRebuild
@@ -100,7 +106,7 @@ export async function needsBuild(
   let isGitRepo = true
 
   try {
-    deps = await getPackageFiles(root, workspace)
+    deps = await getPackageFiles(root, workspace, buildCmd)
   } catch (error) {
     if (error instanceof NoGitError) {
       isGitRepo = false
@@ -125,7 +131,7 @@ export async function needsBuild(
         cache.clear()
         fs.writeFileSync(
           depsFile,
-          JSON.stringify(await getPackageFiles(root, workspace))
+          JSON.stringify(await getPackageFiles(root, workspace, buildCmd))
         )
       },
     }

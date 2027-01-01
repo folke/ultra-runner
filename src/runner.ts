@@ -47,7 +47,8 @@ export class Runner {
       ? await needsBuild(
           cmd.cwd || process.cwd(),
           this.workspace,
-          this.options.rebuild
+          this.options.rebuild,
+          this.buildCmd
         )
       : undefined
 
